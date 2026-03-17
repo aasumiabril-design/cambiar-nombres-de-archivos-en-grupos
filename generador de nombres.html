@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Renombrado</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-light: #eef2ff;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --dark: #0f172a;
+            --slate: #64748b;
+            --border: #e2e8f0;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #f1f5f9;
+            color: var(--dark);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1300px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 380px 1fr;
+            gap: 24px;
+        }
+
+        @media (max-width: 1000px) { .container { grid-template-columns: 1fr; } }
+
+        .card {
+            background: white;
+            border-radius: 20px;
+            padding: 24px;
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.04);
+            border: 1px solid var(--border);
+            margin-bottom: 20px;
+        }
+
+        .section-title {
+            font-size: 0.9rem;
+            font-weight: 800;
+            color: var(--primary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 15px;
+        }
+
+        .header-flex {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            gap: 15px;
+        }
+
+        .preview-box {
+            background: #1e293b;
+            color: #34d399;
+            padding: 20px;
+            border-radius: 12px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.9rem;
+            margin-bottom: 20px;
+            border-left: 5px solid var(--primary);
+        }
+
+        .helper-text { font-size: 0.75rem; color: var(--slate); margin-top: 6px; display: block; line-height: 1.4; }
+        
+        .info-box { 
+            background: #f0f9ff; 
+            border-left: 4px solid #0ea5e9; 
+            padding: 12px; 
+            border-radius: 4px 10px 10px 4px; 
+            margin-bottom: 15px; 
+        }
+
+        label { font-size: 0.8rem; font-weight: 700; color: var(--slate); margin-bottom: 8px; display: block; }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 1.5px solid var(--border);
+            border-radius: 10px;
+            font-size: 0.95rem;
+            box-sizing: border-box;
+        }
+
+        .drop-zone {
+            border: 2px dashed #cbd5e1;
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 30px;
+            text-align: center;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        /* BOTONES CON COLORES */
+        .btn {
+            padding: 12px 20px;
+            border-radius: 10px;
+            font-weight: 700;
+            cursor: pointer;
+            border: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: 0.2s;
+            color: white;
+            text-transform: uppercase;
+            font-size: 0.8rem;
+        }
+
+        .btn-import { background-color: #166534; width: 100%; justify-content: center; }
+        .btn-import:hover { background-color: #14532d; }
+
+        .btn-txt { background-color: #0ea5e9; flex: 1; justify-content: center; }
+        .btn-txt:hover { background-color: #0284c7; }
+
+        .btn-csv { background-color: #6366f1; flex: 1; justify-content: center; }
+        .btn-csv:hover { background-color: #4f46e5; }
+
+        .btn-zip { 
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); 
+            font-size: 0.9rem;
+            box-shadow: 0 4px 12px rgba(217, 119, 6, 0.3);
+        }
+        .btn-zip:hover { transform: translateY(-2px); box-shadow: 0 6px 15px rgba(217, 119, 6, 0.4); }
+
+        .btn-delete {
+            background-color: transparent;
+            color: var(--danger);
+            padding: 5px;
+            font-size: 1.2rem;
+        }
+        .btn-delete:hover { color: #b91c1c; transform: scale(1.2); }
+
+        /* Estructura de Lista */
+        .list-header {
+            display: grid;
+            grid-template-columns: 40px 1fr 1fr 40px;
+            padding: 10px 15px;
+            font-size: 0.7rem;
+            font-weight: 800;
+            color: var(--slate);
+            text-transform: uppercase;
+            border-bottom: 2px solid var(--border);
+            margin-bottom: 10px;
+        }
+
+        .file-item {
+            display: grid;
+            grid-template-columns: 40px 1fr 1fr 40px;
+            align-items: center;
+            padding: 12px 15px;
+            background: white;
+            border-radius: 10px;
+            margin-bottom: 6px;
+            border: 1px solid var(--border);
+        }
+
+        .handle { cursor: grab; color: #cbd5e1; font-size: 1.1rem; }
+        .old-name { font-size: 0.8rem; color: var(--slate); }
+        .new-name { font-weight: 700; color: var(--primary); font-size: 0.85rem; }
+
+        @media (max-width: 600px) {
+            .container { padding: 10px; }
+            .header-flex { flex-direction: column; }
+            .btn-zip { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="sidebar">
+        <div class="card">
+            <div class="section-title">✨ Vista Previa de nombres</div>
+            <div class="preview-box" id="monitor">Escribe un patrón...</div>
+        </div>
+
+        <div class="card">
+            <div class="section-title">⚙️ Estructura de nombres</div>
+            <label>Patrón (Usa # para números)</label>
+            <input type="text" id="patron" placeholder="Ej: DOC_###_2026" value="Archivo_###" oninput="renderizar()">
+            
+            <div style="margin-top:15px;">
+                <label>Número inicial</label>
+                <input type="number" id="inicio" value="1" oninput="renderizar()">
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="section-title">📂 Importación de nombres</div>
+            <div class="info-box">
+                <span class="helper-text" style="color:#0369a1"><b>Operarios:</b> Suban aquí el archivo Excel o TXT si ya tienen los nombres finales definidos.</span>
+            </div>
+            <button class="btn btn-import" onclick="document.getElementById('excelInput').click()">📥 Subir Lista Externa</button>
+            <input type="file" id="excelInput" accept=".xlsx, .xls, .csv, .txt" style="display:none" onchange="importarLista(event)">
+            
+            <div style="margin-top:20px; border-top: 1px solid var(--border); padding-top:15px;">
+                <label>Numero de nombres para generar lista de control</label>
+                <input type="number" id="cantidadGenerar" value="10" style="margin-bottom:10px;">
+                <div style="display:flex; gap:8px;">
+                    <button class="btn btn-txt" onclick="exportarLista('txt')">Bajar TXT</button>
+                    <button class="btn btn-csv" onclick="exportarLista('csv')">Bajar CSV</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="content">
+        <div class="card">
+            <div class="header-flex">
+                <div class="section-title" style="margin:0;">📁 Archivos Cargados (<span id="count">0</span>)</div>
+                <button class="btn btn-zip" onclick="descargarZip()">⚡ DESCARGAR ARCHIVOS RENOMBRADOS</button>
+            </div>
+
+            <div class="drop-zone" onclick="document.getElementById('fileInput').click()">
+                <strong style="color:var(--primary); font-size:1.1rem;">Haz clic o arrastra los archivos aquí</strong>
+                <input type="file" id="fileInput" multiple style="display:none" onchange="cargarArchivos(event)">
+            </div>
+
+            <div style="margin-top: 25px;">
+                <div class="list-header">
+                    <div></div>
+                    <div>Nombre Original (Antes)</div>
+                    <div>Nuevo Nombre (Después)</div>
+                    <div></div>
+                </div>
+                <div id="listaVisual"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let archivosObjeto = [];
+    let nombresImportados = [];
+
+    const listaUI = document.getElementById('listaVisual');
+    Sortable.create(listaUI, { handle: '.handle', animation: 150, onEnd: () => reordenar() });
+
+    function cargarArchivos(e) {
+        Array.from(e.target.files).forEach(f => {
+            archivosObjeto.push({ file: f, originalName: f.name, extension: f.name.split('.').pop() });
+        });
+        renderizar();
+    }
+
+    function importarLista(e) {
+        const file = e.target.files[0];
+        const reader = new FileReader();
+        const ext = file.name.split('.').pop().toLowerCase();
+        reader.onload = (evt) => {
+            if (ext === 'txt') nombresImportados = evt.target.result.split(/\r?\n/).filter(n => n.trim() !== "");
+            else {
+                const workbook = XLSX.read(evt.target.result, { type: 'binary' });
+                nombresImportados = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { header: 1 }).flat().filter(n => n);
+            }
+            alert("✅ Lista de nombres cargada.");
+            renderizar();
+        };
+        if (ext === 'txt') reader.readAsText(file); else reader.readAsBinaryString(file);
+    }
+
+    function generarNombre(patron, index, inicio) {
+        const matches = patron.match(/#+/);
+        if (!matches) return patron;
+        const numStr = (inicio + index).toString().padStart(matches[0].length, '0');
+        return patron.replace(/#+/, numStr);
+    }
+
+    function renderizar() {
+        const patron = document.getElementById('patron').value;
+        const inicio = parseInt(document.getElementById('inicio').value) || 1;
+        document.getElementById('monitor').innerHTML = `> ${generarNombre(patron, 0, inicio)}.ext<br>> ${generarNombre(patron, 1, inicio)}.ext`;
+        
+        listaUI.innerHTML = '';
+        document.getElementById('count').innerText = archivosObjeto.length;
+
+        archivosObjeto.forEach((obj, i) => {
+            let nombreBase = nombresImportados[i] ? nombresImportados[i] : generarNombre(patron, i, inicio);
+            obj.nuevoNombre = `${nombreBase}.${obj.extension}`;
+            const div = document.createElement('div');
+            div.className = 'file-item';
+            div.innerHTML = `
+                <div class="handle">☰</div>
+                <div class="old-name">${obj.originalName}</div>
+                <div class="new-name">${obj.nuevoNombre}</div>
+                <div onclick="eliminar(${i})" class="btn-delete">✕</div>
+            `;
+            listaUI.appendChild(div);
+        });
+    }
+
+    function reordenar() {
+        const items = Array.from(listaUI.children);
+        archivosObjeto = items.map(item => {
+            const currentNewName = item.querySelector('.new-name').innerText;
+            return archivosObjeto.find(a => a.nuevoNombre === currentNewName);
+        });
+        renderizar();
+    }
+
+    function eliminar(i) { archivosObjeto.splice(i, 1); renderizar(); }
+
+    function exportarLista(tipo) {
+        const cant = parseInt(document.getElementById('cantidadGenerar').value) || 1;
+        const pat = document.getElementById('patron').value;
+        const ini = parseInt(document.getElementById('inicio').value) || 1;
+        let lineas = [];
+        for(let i=0; i<cant; i++) lineas.push(generarNombre(pat, i, ini));
+        const blob = new Blob([lineas.join('\n')], { type: 'text/plain' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `lista_nombres.${tipo}`;
+        a.click();
+    }
+
+    async function descargarZip() {
+        if (archivosObjeto.length === 0) return alert("Sube archivos primero");
+        const zip = new JSZip();
+        archivosObjeto.forEach(obj => zip.file(obj.nuevoNombre, obj.file));
+        const content = await zip.generateAsync({ type: "blob" });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(content);
+        a.download = "Archivos_Renombrados.zip";
+        a.click();
+    }
+</script>
+</body>
+</html>
